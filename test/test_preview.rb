@@ -276,6 +276,18 @@ class TestPreview < TestInteractive
     tmux.until { |lines| assert_includes lines[1], '[111]' }
   end
 
+  def test_refresh_preview_preserves_scroll_position
+    writelines((1..100).map { |i| "before-#{i}" })
+    tmux.send_keys "echo foo | #{FZF} --preview 'cat #{tempname}' --bind 'a:preview-down,r:refresh-preview'", :Enter
+    tmux.until { |lines| assert_includes lines[1], ' before-1 ' }
+    tmux.send_keys 'a'
+    tmux.until { |lines| assert_includes lines[1], ' before-2 ' }
+
+    writelines((1..100).map { |i| "after-#{i}" })
+    tmux.send_keys 'r'
+    tmux.until { |lines| assert_includes lines[1], ' after-2 ' }
+  end
+
   def test_preview_scroll_begin_constant
     tmux.send_keys "echo foo 123 321 | #{FZF} --preview 'seq 1000' --preview-window left:+123", :Enter
     tmux.until { |lines| assert_match %r{1/1}, lines[-2] }

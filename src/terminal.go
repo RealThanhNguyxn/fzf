@@ -6678,11 +6678,15 @@ func (t *Terminal) Loop() error {
 		}()
 	}
 
-	refreshPreview := func(command string) {
+	refreshPreview := func(command string, keepScroll bool) {
 		if len(command) > 0 && t.canPreview() {
 			_, list := t.buildPlusList(command, false)
+			offset := t.previewer.offset
+			if !keepScroll {
+				offset = t.evaluateScrollOffset()
+			}
 			t.cancelPreview()
-			t.previewBox.Set(reqPreviewEnqueue, previewRequest{command, t.evaluateScrollOffset(), list, t.environForPreview(), string(t.input), t.lastAction, t.promptString})
+			t.previewBox.Set(reqPreviewEnqueue, previewRequest{command, offset, list, t.environForPreview(), string(t.input), t.lastAction, t.promptString})
 		}
 	}
 
@@ -6771,7 +6775,7 @@ func (t *Terminal) Loop() error {
 						if focusChanged || version != t.version {
 							version = t.version
 							focusedIndex = currentIndex
-							refreshPreview(t.previewOpts.command)
+							refreshPreview(t.previewOpts.command, false)
 						}
 					case reqJump:
 						if t.merger.Length() == 0 {
@@ -6830,7 +6834,7 @@ func (t *Terminal) Loop() error {
 							t.fullRedraw()
 						}
 						if wasHidden && t.hasPreviewWindow() {
-							refreshPreview(t.previewOpts.command)
+							refreshPreview(t.previewOpts.command, false)
 						}
 						if req == reqResize && t.hasResizeActions {
 							t.eventChan <- tui.Resize.AsEvent()
@@ -7584,9 +7588,9 @@ func (t *Terminal) Loop() error {
 				if !t.hasPreviewWindow() {
 					updatePreviewWindow(true)
 				}
-				refreshPreview(a.a)
+				refreshPreview(a.a, false)
 			case actRefreshPreview:
-				refreshPreview(t.previewOpts.command)
+				refreshPreview(t.previewOpts.command, true)
 			case actReplaceQuery:
 				current := t.currentItem()
 				if current != nil {
@@ -8574,7 +8578,7 @@ func (t *Terminal) Loop() error {
 				if t.previewOpts.command != a.a {
 					t.previewOpts.command = a.a
 					updatePreviewWindow(false)
-					refreshPreview(t.previewOpts.command)
+					refreshPreview(t.previewOpts.command, false)
 				}
 			case actChangePreviewWindow:
 				// NOTE: We intentionally use "previewOpts" instead of "activePreviewOpts" here
@@ -8633,7 +8637,7 @@ func (t *Terminal) Loop() error {
 					updatePreviewWindow(keepForcedPreview)
 					if wasHidden && t.hasPreviewWindow() {
 						// Restart
-						refreshPreview(t.previewOpts.command)
+						refreshPreview(t.previewOpts.command, false)
 					} else if t.activePreviewOpts.hidden {
 						// Cancel
 						t.cancelPreview()
